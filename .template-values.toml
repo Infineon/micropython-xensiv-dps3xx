@@ -1,0 +1,3 @@
+REPO_URL = "https://github.com/Infineon/micropython-xensiv-dps3xx"
+DEVICE_NAME = "DPS3xx pressure sensor"
+BUS = "I2C"
