@@ -10,20 +10,18 @@ def getTwosComplement(raw_val, length):
         raw_val = raw_val - (1 << length)
     return raw_val
 
-class Dps3xx:
 
-    """Class of DPS3xx, Pressure and Temperature sensor.
-    """
+class Dps3xx:
+    """Class of DPS3xx, Pressure and Temperature sensor."""
 
     def __init__(self, i2c, addr=0x77):
-
         # Compensation Scale Factors
 
         # Oversampling Rate          | Scale Factor (kP or kT)
 
         # ---------------------------|------------------------
 
-        #   1       (single)         |  524288 
+        #   1       (single)         |  524288
 
         #   2 times (Low Power)      | 1572864
 
@@ -54,20 +52,20 @@ class Dps3xx:
         """
         Corrects the temperature readings from the DPS sensor.
 
-        Issue: The DPS sensor occasionally reports abnormally high temperature values, 
-        significantly above the actual ambient temperature (e.g., showing over 60°C in 
+        Issue: The DPS sensor occasionally reports abnormally high temperature values,
+        significantly above the actual ambient temperature (e.g., showing over 60°C in
         a 20-30°C environment).
 
-        Purpose: This function addresses this issue by recalibrating or adjusting the 
-        sensor's temperature measurement system. It writes specific calibration values 
+        Purpose: This function addresses this issue by recalibrating or adjusting the
+        sensor's temperature measurement system. It writes specific calibration values
         to the sensor's registers, ensuring more accurate and reliable temperature readings.
 
-        Usage: Call this method after initializing the DPS sensor to ensure temperature 
-        readings are corrected for the sensor's anomaly. It's particularly recommended if 
+        Usage: Call this method after initializing the DPS sensor to ensure temperature
+        readings are corrected for the sensor's anomaly. It's particularly recommended if
         you encounter inconsistent or weirdly high temperature readings.
 
-        Note: The specific values written to the sensor's registers (0xA5, 0x96, etc.) 
-        have been based on the sensor's datasheet and empirical adjustments to 
+        Note: The specific values written to the sensor's registers (0xA5, 0x96, etc.)
+        have been based on the sensor's datasheet and empirical adjustments to
         counteract the reported issue.
         """
         self.bus.writeto(self.addr, bytes([0x0E, 0xA5]))
@@ -75,7 +73,7 @@ class Dps3xx:
         self.bus.writeto(self.addr, bytes([0x62, 0x02]))
         self.bus.writeto(self.addr, bytes([0x0E, 0x00]))
         self.bus.writeto(self.addr, bytes([0x0F, 0x00]))
- 
+
     def setOversamplingRate(self):
         """Set oversampling rate.
         Pressure measurement rate    :  4 Hz
@@ -94,7 +92,7 @@ class Dps3xx:
             int: Raw pressure
         """
         p_bytes = self.bus.readfrom_mem(self.addr, 0x00, 3)
-        p = int.from_bytes(p_bytes, 'big')
+        p = int.from_bytes(p_bytes, "big")
         return getTwosComplement(p, 24)
 
     def getRawTemperature(self):
@@ -103,7 +101,7 @@ class Dps3xx:
             int: Raw temperature
         """
         t_bytes = self.bus.readfrom_mem(self.addr, 0x03, 3)
-        t = int.from_bytes(t_bytes, 'big')
+        t = int.from_bytes(t_bytes, "big")
         return getTwosComplement(t, 24)
 
     def getPressureCalibrationCoefficients(self):
@@ -171,11 +169,11 @@ class Dps3xx:
             int: Temperature calibration coefficient (c1)
         """
         self.bus.writeto(self.addr, bytes([0x10]))
-        src10 = int.from_bytes(self.bus.readfrom(self.addr, 1), 'big')
+        src10 = int.from_bytes(self.bus.readfrom(self.addr, 1), "big")
         self.bus.writeto(self.addr, bytes([0x11]))
-        src11 = int.from_bytes(self.bus.readfrom(self.addr, 1), 'big')
+        src11 = int.from_bytes(self.bus.readfrom(self.addr, 1), "big")
         self.bus.writeto(self.addr, bytes([0x12]))
-        src12 = int.from_bytes(self.bus.readfrom(self.addr, 1), 'big')
+        src12 = int.from_bytes(self.bus.readfrom(self.addr, 1), "big")
 
         c0 = (src10 << 4) | (src11 >> 4)
         c0 = getTwosComplement(c0, 12)
@@ -221,25 +219,28 @@ class Dps3xx:
             float: Compensated pressure [Pa]
         """
         c00, c10, c20, c30, c01, c11, c21 = self.getPressureCalibrationCoefficients()
-        comp_p = (c00 + scaled_p * (c10 + scaled_p * (c20 + scaled_p * c30))
-                + scaled_t * (c01 + scaled_p * (c11 + scaled_p * c21)))
+        comp_p = (
+            c00
+            + scaled_p * (c10 + scaled_p * (c20 + scaled_p * c30))
+            + scaled_t * (c01 + scaled_p * (c11 + scaled_p * c21))
+        )
         return comp_p
 
-    def measureTemperatureOnce(self):   
+    def measureTemperatureOnce(self):
         """Measures compensated temperature once.
         Returns:
             float: One compensated temperature value [C]
-        """    
+        """
         t = self.calcScaledTemperature()
-        temperature = self.calcCompTemperature(t)       
+        temperature = self.calcCompTemperature(t)
         return temperature
-        
-    def measurePressureOnce(self): 
+
+    def measurePressureOnce(self):
         """Measure compensated pressure once.
         Returns:
             float:One Compensated pressure value [Pa]
-        """       
+        """
         p = self.calcScaledPressure()
         t = self.calcScaledTemperature()
-        pressure = self.calcCompPressure(p, t) 
+        pressure = self.calcCompPressure(p, t)
         return pressure
